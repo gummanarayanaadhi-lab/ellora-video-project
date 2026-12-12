@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Ellora Caves documentary renderer.
+"""Ellora Caves cinematic documentary renderer.
 
-Renders the 23-shot plan in plan/shot_list.json over the untouched narration.
-Frames (camera moves, grade, dissolves, English motion graphics) are drawn here
-and piped to ffmpeg, which burns the Telugu captions (libass + HarfBuzz) and
-stream-copies the original AAC narration.
+Renders the 23-shot plan in plan/shot_list.json over the untouched Telugu
+narration. Every frame (camera move, grade, dissolves, light blooms, dust,
+English motion graphics) is drawn here and piped to ffmpeg for H.264
+encoding; the original AAC narration is stream-copied bit-for-bit.
+No Telugu text is ever drawn on screen (enforced by an assertion).
 
-  python3 render/build.py --scale 0.5 --out output/preview_540p.mp4            # preview
-  python3 render/build.py --scale 1.0 --out output/final_1080p.mp4 --final     # master
-  python3 render/build.py --scale 0.5 --stills 13.5,24.0 --stills-dir /tmp/x   # stills
+  python3 render/build.py --scale 1.0 --final --out output/ellora_caves_cinematic_documentary.mp4
+  python3 render/build.py --scale 0.5 --out output/preview.mp4
+  python3 render/build.py --scale 1.0 --stills 13.8,24.0 --stills-dir /tmp/x
 """
 import argparse, json, math, os, subprocess, sys
 from multiprocessing import Pool
@@ -26,34 +27,40 @@ BASE_W, BASE_H = 1920, 1080
 IVORY = (244, 237, 224)
 GOLD = (212, 169, 85)
 GOLD_LIGHT = (236, 206, 140)
+# major historical scene changes: longer dissolve plus a soft warm light bloom
+MAJOR = (12.27, 31.29, 48.70, 57.10)
+ATMOS = {"16", "01", "03", "15", "12", "05", "06"}  # shots with drifting dust in the light
+BRONZE = (176, 128, 74)
+BRONZE_LIGHT = (205, 158, 104)
 REPRO = {"Ellora_Caves_02.png", "Ellora_Caves_05.png", "Ellora_Caves_08.png", "Ellora_Caves_19.png"}
 
 # ---------------------------------------------------------------- shot motion
 # window: (cx, cy, zoom, rotation_deg) at start -> end. zoom 1.0 = whole image.
 MOTION = {
-    "16": ((0.46, 0.50, 1.08, 0), (0.54, 0.50, 1.08, 0)),
-    "02": ((0.54, 0.52, 1.08, 0), (0.46, 0.52, 1.08, 0)),
-    "01": ((0.50, 0.50, 1.00, 0), (0.46, 0.46, 1.045, 0)),
-    "20": ((0.46, 0.52, 1.08, 0), (0.54, 0.52, 1.08, 0)),
-    "17": ((0.50, 0.46, 1.08, 0), (0.50, 0.54, 1.08, 0)),
-    "07": ((0.49, 0.50, 1.07, -0.3), (0.51, 0.50, 1.07, 0.3)),
-    "19": ((0.46, 0.50, 1.08, 0), (0.54, 0.50, 1.08, 0)),
-    "23": ((0.50, 0.51, 1.03, 0), (0.50, 0.52, 1.05, 0)),
-    "03": ((0.50, 0.50, 1.00, 0), (0.52, 0.50, 1.035, 0)),
-    "15": ((0.50, 0.50, 1.00, 0), (0.50, 0.53, 1.035, 0)),
-    "12": ((0.50, 0.50, 1.00, 0), (0.50, 0.52, 1.035, 0)),
-    "18": ((0.47, 0.50, 1.08, 0), (0.53, 0.50, 1.08, 0)),
-    "14": ((0.50, 0.50, 1.00, 0), (0.50, 0.52, 1.03, 0)),
-    "22": ((0.50, 0.46, 1.08, 0), (0.50, 0.54, 1.08, 0)),
-    "08": ((0.52, 0.46, 1.08, 0), (0.52, 0.54, 1.08, 0)),
-    "10": ((0.50, 0.50, 1.00, 0), (0.52, 0.42, 1.035, 0)),
-    "04": ((0.46, 0.50, 1.08, 0), (0.54, 0.50, 1.08, 0)),
-    "09": ((0.46, 0.50, 1.08, 0), (0.54, 0.50, 1.08, 0)),
-    "11": ((0.46, 0.50, 1.08, 0), (0.54, 0.50, 1.08, 0)),
-    "21": ((0.50, 0.46, 1.08, 0), (0.50, 0.54, 1.08, 0)),
-    "13": ((0.50, 0.50, 1.00, 0), (0.50, 0.50, 1.04, 0)),
-    "05": ((0.46, 0.50, 1.08, 0), (0.54, 0.50, 1.08, 0)),
-    "06": ((0.50, 0.50, 1.00, 0), (0.53, 0.50, 1.03, 0)),
+    # pan  = sideways travel at constant scale (no zoom); push = 1.00 -> 1.04 max
+    "16": ((0.46, 0.50, 1.08, 0), (0.54, 0.50, 1.08, 0)),   # pan right along the hill
+    "02": ((0.50, 0.50, 1.00, 0), (0.40, 0.52, 1.04, 0)),   # push toward the chisel
+    "01": ((0.54, 0.50, 1.08, 0), (0.46, 0.50, 1.08, 0)),   # pan left toward the Buddha
+    "20": ((0.50, 0.50, 1.00, 0), (0.56, 0.50, 1.04, 0)),   # push toward the tall facades
+    "17": ((0.46, 0.50, 1.08, 0), (0.54, 0.50, 1.08, 0)),   # pan across the complex
+    "07": ((0.50, 0.50, 1.00, 0), (0.50, 0.50, 1.04, 0)),   # push into the rock pit
+    "19": ((0.46, 0.50, 1.08, 0), (0.54, 0.50, 1.08, 0)),   # pan through the stages
+    "23": ((0.50, 0.50, 1.00, 0), (0.50, 0.52, 1.035, 0)),  # push on the three shrines
+    "03": ((0.47, 0.50, 1.08, 0), (0.53, 0.50, 1.08, 0)),   # pan in the chaitya hall
+    "15": ((0.50, 0.50, 1.00, 0), (0.50, 0.53, 1.035, 0)),  # push to the linga
+    "12": ((0.53, 0.50, 1.08, 0), (0.47, 0.50, 1.08, 0)),   # pan in the Jain hall
+    "18": ((0.50, 0.50, 1.00, 0), (0.56, 0.54, 1.04, 0)),   # push toward the entrance
+    "14": ((0.48, 0.50, 1.08, 0), (0.52, 0.50, 1.08, 0)),   # pan, Kailasa reveal
+    "22": ((0.50, 0.50, 1.00, 0), (0.50, 0.50, 1.04, 0)),   # push on the monolith
+    "08": ((0.52, 0.46, 1.08, 0), (0.52, 0.54, 1.08, 0)),   # vertical pan: top to bottom
+    "10": ((0.50, 0.50, 1.00, 0), (0.52, 0.42, 1.035, 0)),  # push to the faces
+    "04": ((0.46, 0.50, 1.08, 0), (0.54, 0.50, 1.08, 0)),   # pan along the elephants
+    "09": ((0.50, 0.50, 1.00, 0), (0.44, 0.46, 1.04, 0)),   # push toward Rama
+    "11": ((0.46, 0.50, 1.08, 0), (0.54, 0.50, 1.08, 0)),   # pan with the horses
+    "21": ((0.50, 0.50, 1.00, 0), (0.50, 0.52, 1.04, 0)),   # push on the courtyard
+    "13": ((0.47, 0.50, 1.08, 0), (0.53, 0.50, 1.08, 0)),   # pan through the pillars
+    "05": ((0.50, 0.50, 1.00, 0), (0.60, 0.48, 1.04, 0)),   # push toward the temple
+    "06": ((0.47, 0.50, 1.08, 0), (0.53, 0.50, 1.08, 0)),   # pan, closing sunset
 }
 
 
@@ -101,7 +108,14 @@ def load_plan():
     for i, s in enumerate(shots):
         s["key"] = s["img"][13:15]
         # dissolve lengths at each boundary: 0.7 s between paragraphs, else 0.5 s
-        s["xin"] = 0.0 if i == 0 else (0.7 if shots[i - 1]["para"] != s["para"] else 0.5)
+        if i == 0:
+            s["xin"] = 0.0
+        elif s["start"] in MAJOR:
+            s["xin"] = 1.1
+        elif shots[i - 1]["para"] != s["para"]:
+            s["xin"] = 0.8
+        else:
+            s["xin"] = 0.6
     for i, s in enumerate(shots):
         s["xout"] = shots[i + 1]["xin"] if i + 1 < len(shots) else 0.0
         s["vis0"] = s["start"] - s["xin"] / 2
@@ -209,8 +223,8 @@ class Renderer:
         nx, ny = (x - W / 2) / (W / 2), (y - H / 2) / (H / 2)
         r = np.sqrt(nx ** 2 * 0.85 + ny ** 2 * 1.0)
         vig = 1 - 0.26 * np.clip(r - 0.35, 0, None) ** 1.6
-        # bottom band for caption legibility
-        band = 1 - 0.42 * np.clip((y / H - 0.74) / 0.26, 0, 1) ** 1.4
+        # gentle bottom weight for a cinematic frame
+        band = 1 - 0.16 * np.clip((y / H - 0.80) / 0.20, 0, 1) ** 1.4
         self.vignette = (vig * band)[..., None].astype(np.float32)
         yy = y / H
         self.top_grad = np.clip(1 - yy / 0.50, 0, 1) ** 1.25  # used with an opacity
@@ -235,12 +249,14 @@ class Renderer:
         for mask, op in self.darkeners(t):
             if op > 0:
                 dark = np.maximum(dark, getattr(self, mask) * op)
+        acc = self.atmosphere(acc, t)
         acc = acc * (self.vignette * (1 - dark[..., None]))
+        acc = self.light_bloom(acc, t)
         # fade from / to black
         acc *= smooth(ramp(t, 0.0, 0.6)) * (1 - smooth(ramp(t, 64.40, 64.83)))
         if self.grain:
             rng = np.random.default_rng(n)
-            g = rng.normal(0, 2.2, (self.H // 2, self.W // 2)).astype(np.float32)
+            g = rng.normal(0, 1.3, (self.H // 2, self.W // 2)).astype(np.float32)
             g = np.repeat(np.repeat(g, 2, 0), 2, 1)[: self.H, : self.W]
             acc += g[..., None]
         img = Image.fromarray(acc.clip(0, 255).astype(np.uint8))
@@ -268,20 +284,68 @@ class Renderer:
             out = Image.fromarray((np.asarray(out).astype(np.float32) * fade).astype(np.uint8))
         return out
 
+    # ------------------------------------------------------------ atmosphere
+    def _sprite(self, r):
+        r = max(1, int(round(r)))
+        yy, xx = np.mgrid[-2 * r:2 * r + 1, -2 * r:2 * r + 1].astype(np.float32)
+        return np.exp(-(xx ** 2 + yy ** 2) / (2 * (r * 0.6) ** 2))
+
+    def atmosphere(self, acc, t):
+        """Slow golden dust motes drifting through the light (selected shots)."""
+        for s, w in shot_weights(self.shots, t):
+            if s["key"] not in ATMOS or w <= 0.01:
+                continue
+            rng = np.random.default_rng(int(s["key"]) * 7919)
+            n = 46
+            x0 = rng.uniform(0, 1, n); y0 = rng.uniform(0, 1, n)
+            vx = rng.uniform(0.004, 0.012, n); vy = rng.uniform(-0.012, -0.003, n)
+            ph = rng.uniform(0, 6.28, n); rad = rng.uniform(1.5, 4.5, n)
+            br = rng.uniform(0.25, 0.75, n)
+            tt = t - s["vis0"]
+            for i in range(n):
+                x = ((x0[i] + vx[i] * tt + 0.006 * math.sin(tt * 0.9 + ph[i])) % 1.0) * self.W
+                y = ((y0[i] + vy[i] * tt) % 1.0) * self.H
+                tw = 0.6 + 0.4 * math.sin(tt * 1.7 + ph[i] * 3)
+                spr = self._sprite(rad[i] * self.k * 1.6)
+                h = spr.shape[0] // 2
+                xi, yi = int(x), int(y)
+                ya, yb = max(0, yi - h), min(self.H, yi + h + 1)
+                xa, xb = max(0, xi - h), min(self.W, xi + h + 1)
+                if ya >= yb or xa >= xb:
+                    continue
+                sp = spr[ya - yi + h:yb - yi + h, xa - xi + h:xb - xi + h]
+                acc[ya:yb, xa:xb] += sp[..., None] * np.array([255, 226, 170], np.float32) * (0.32 * br[i] * tw * w)
+        return acc
+
+    def light_bloom(self, acc, t):
+        """Soft warm light that swells and recedes across major scene changes."""
+        g = 0.0
+        for b in MAJOR:
+            g = max(g, math.exp(-((t - b) / 0.38) ** 2))
+        if g < 0.01:
+            return acc
+        if not hasattr(self, "_bloom"):
+            H, W = self.H, self.W
+            y, x = np.mgrid[0:H, 0:W].astype(np.float32)
+            d = ((x - W * 0.30) / (W * 0.55)) ** 2 + ((y - H * 0.28) / (H * 0.65)) ** 2
+            self._bloom = (np.exp(-d * 1.6)[..., None] * np.array([1.0, 0.80, 0.52], np.float32)).astype(np.float32)
+        m = self._bloom * (0.20 * g)
+        return 255 - (255 - acc.clip(0, 255)) * (1 - m)
+
     # -------------------------------------------------------------- graphics
     def panels(self, t):
         out = [
             ((78, 96, 600, 368), fade_window(t, 15.25, 15.75, 18.55, 18.95)),
-            ((196, 122, 1724, 326), fade_window(t, 19.0, 19.35, 22.55, 22.95)),
+            ((340, 118, 1580, 314), fade_window(t, 19.0, 19.35, 22.55, 22.95)),
             ((420, 84, 1560, 312), fade_window(t, 22.95, 23.3, 30.85, 31.35)),
             ((520, 88, 1400, 368), fade_window(t, 48.95, 49.4, 53.3, 53.7)),
-            ((84, 746, 820, 904), fade_window(t, 36.85, 37.35, 39.25, 39.6)),
+            ((84, 816, 640, 974), fade_window(t, 36.85, 37.35, 39.25, 39.6)),
             ((1500, 184, 1748, 272), fade_window(t, 39.68, 39.9, 40.6, 41.0)),
         ]
         f = self.mont(24, 600)
         for t0, t1, lab in self.LABELS:
             w = (f.getlength(lab) / self.k) + 7 * (len(lab) - 1)
-            out.append(((84, 830, 168 + w + 36, 896), fade_window(t, t0 + 0.2, t0 + 0.55, t1 - 0.3, t1 + 0.05)))
+            out.append(((84, 900, 168 + w + 36, 966), fade_window(t, t0 + 0.2, t0 + 0.55, t1 - 0.3, t1 + 0.05)))
         return out
 
     def darkeners(self, t):
@@ -300,6 +364,7 @@ class Renderer:
 
     def text(self, layer, xy, s, font, fill, tracking=0, anchor="m", alpha=1.0, shadow=True):
         """Draw tracked text. xy is (x, baseline) in base coords; anchor l/m/r."""
+        assert not any("\u0c00" <= ch <= "\u0c7f" for ch in s), "Telugu text is not allowed on screen"
         if alpha <= 0.003:
             return
         d = ImageDraw.Draw(layer)
@@ -374,7 +439,7 @@ class Renderer:
                   tracking=34 - 20 * p, alpha=a)
         a2 = fade_window(t, 13.0, 13.55, 14.55, 15.05)
         rise = 12 * (1 - ease_out(ramp(t, 13.0, 13.6)))
-        self.text(ov, (960, 612 + rise), "MAHARASHTRA  ·  INDIA", self.mont(26, 500), GOLD_LIGHT,
+        self.text(ov, (960, 612 + rise), "MAHARASHTRA, INDIA", self.mont(28, 600), GOLD_LIGHT,
                   tracking=9, alpha=a2)
 
     # P3 years counter -------------------------------------------------
@@ -384,17 +449,20 @@ class Renderer:
             return
         grow = ease_out(ramp(t, 15.25, 15.85))
         self.line(ov, 112, 128, 112, 128 + 210 * grow, GOLD, 3, a)
-        self.text(ov, (140, 160), "NEARLY", self.mont(22, 700), GOLD_LIGHT, tracking=8, anchor="l", alpha=a)
+        self.text(ov, (140, 160), "NEARLY", self.mont(22, 700), BRONZE_LIGHT, tracking=8, anchor="l", alpha=a)
         v = int(round(1500 * ease_out(ramp(t, 15.4, 16.5)) / 10) * 10)
         self.text(ov, (134, 282), f"{v:,}", self.cinzel(120, 600), IVORY, tracking=2, anchor="l", alpha=a)
         self.text(ov, (140, 332), "YEARS OF HISTORY", self.mont(23, 600), IVORY, tracking=8, anchor="l", alpha=a)
 
-    # P3 timeline ------------------------------------------------------
+    # P3 timeline: 6TH - 12TH CENTURY CE ---------------------------------
     def g_timeline(self, ov, t):
         a = fade_window(t, 19.0, 19.3, 22.55, 22.95)
         if a <= 0:
             return
-        X0, X1, Y = 420, 1500, 238
+        p = ease_out(ramp(t, 19.05, 19.9))
+        self.text(ov, (960, 196), "6TH \u2013 12TH CENTURY CE", self.cinzel(50, 600), IVORY,
+                  tracking=12 - 6 * p, alpha=a * smooth(ramp(t, 19.05, 19.55)))
+        X0, X1, Y = 440, 1480, 240
         draw = ease_io(ramp(t, 19.2, 20.75))
         xe = X0 + (X1 - X0) * draw
         self.line(ov, X0, Y, X1, Y, IVORY, 1, a * 0.25)
@@ -402,19 +470,19 @@ class Renderer:
         for i in range(1, 6):  # 7th-11th centuries
             x = X0 + (X1 - X0) * i / 6
             ta = a * smooth(ramp(xe, x - 5, x + 30))
-            self.line(ov, x, Y - 9, x, Y + 9, GOLD_LIGHT, 2, ta * 0.9)
+            self.line(ov, x, Y - 8, x, Y + 8, GOLD_LIGHT, 2, ta * 0.9)
+        for i, c in enumerate(range(6, 13)):
+            x = X0 + (X1 - X0) * i / 6
+            ta = a * smooth(ramp(xe, x - 40, x))
+            big = c in (6, 12)
+            self.text(ov, (x, 282), f"{c}TH", self.mont(22 if big else 16, 700 if big else 500),
+                      GOLD_LIGHT if big else BRONZE_LIGHT, tracking=4, alpha=ta * (1 if big else 0.85))
         n0 = ease_out(ramp(t, 19.05, 19.45))
         self.dot(ov, X0, Y, 15 * n0, GOLD, a * 0.35)
         self.dot(ov, X0, Y, 7 * n0, GOLD_LIGHT, a)
-        self.text(ov, (X0, 200), "6TH CENTURY CE", self.cinzel(40, 600), IVORY, tracking=3,
-                  alpha=a * smooth(ramp(t, 19.05, 19.5)))
         n1 = ease_out(ramp(t, 20.6, 21.0))
         self.dot(ov, X1, Y, 15 * n1, GOLD, a * 0.35)
         self.dot(ov, X1, Y, 7 * n1, GOLD_LIGHT, a)
-        self.text(ov, (X1, 200), "12TH CENTURY CE", self.cinzel(40, 600), IVORY, tracking=3,
-                  alpha=a * smooth(ramp(t, 20.6, 21.05)))
-        self.text(ov, (960, 292), "SHAPED IN SUCCESSIVE PHASES", self.mont(22, 600), GOLD_LIGHT, tracking=9,
-                  alpha=a * smooth(ramp(t, 21.35, 21.85)))
 
     # P4 caves infographic --------------------------------------------
     def g_caves(self, ov, t):
@@ -492,9 +560,9 @@ class Renderer:
             sl = 30 * (1 - ease_out(ramp(t, 36.85, 37.45)))
             gx = 112 - sl
             grow = ease_out(ramp(t, 36.85, 37.4))
-            self.line(ov, gx, 770, gx, 770 + 112 * grow, GOLD, 4, a)
-            self.text(ov, (gx + 28, 822), "CAVE 16", self.cinzel(62, 700), GOLD_LIGHT, tracking=6, anchor="l", alpha=a)
-            self.text(ov, (gx + 30, 872), "Kailasa — carved from a single rock", self.corm_i(38, 500), IVORY,
+            self.line(ov, gx, 840, gx, 840 + 112 * grow, GOLD, 4, a)
+            self.text(ov, (gx + 28, 892), "CAVE 16", self.cinzel(62, 700), GOLD_LIGHT, tracking=6, anchor="l", alpha=a)
+            self.text(ov, (gx + 30, 942), "Carved from a single rock", self.corm_i(38, 500), IVORY,
                       anchor="l", alpha=a)
         b = fade_window(t, 39.68, 39.9, 40.6, 41.0)
         if b > 0:
@@ -521,8 +589,8 @@ class Renderer:
                 continue
             sl = 22 * (1 - ease_out(ramp(t, t0 + 0.2, t0 + 0.75)))
             grow = ease_out(ramp(t, t0 + 0.15, t0 + 0.6))
-            self.line(ov, 112, 863, 112 + 40 * grow, 863, GOLD, 3, a)
-            self.text(ov, (168 + sl, 876), s, self.mont(24, 600), IVORY, tracking=7, anchor="l", alpha=a)
+            self.line(ov, 112, 933, 112 + 40 * grow, 933, GOLD, 3, a)
+            self.text(ov, (168 + sl, 946), s, self.mont(24, 600), IVORY, tracking=7, anchor="l", alpha=a)
 
     # P8 UNESCO ----------------------------------------------------------
     def g_unesco(self, ov, t):
@@ -558,7 +626,7 @@ class Renderer:
                             tracking=0.6, anchor="r", alpha=a)
             if res:
                 x0 = res[0] / self.k
-                self.line(ov, x0 - 40, 83, x0 - 14, 83, GOLD, 2, a)
+                self.line(ov, x0 - 40, 83, x0 - 14, 83, BRONZE_LIGHT, 2, a)
 
 
 def grade(a):
@@ -571,57 +639,6 @@ def grade(a):
     a = np.where(a > hi, hi + (a - hi) / (1 + (a - hi) / 0.26), a)  # highlight roll-off
     a = a + 0.05 * (a - a * a) * (a - 0.5) * 4 * 0.5              # gentle S
     return np.clip(a, 0, 1)
-
-
-# ---------------------------------------------------------------- captions
-def ass_colour(rgb, alpha=0):
-    r, g, b = rgb
-    return f"&H{alpha:02X}{b:02X}{g:02X}{r:02X}"
-
-
-def wrap_caption(text, maxw=1500):
-    f = ImageFont.truetype(os.path.join(FONTS, "NotoSansTelugu-Regular.ttf"), 52,
-                           layout_engine=ImageFont.Layout.RAQM)
-    if f.getlength(text) <= maxw:
-        return text
-    words = text.split(" ")
-    best, bi = 1e9, 1
-    for i in range(1, len(words)):
-        l1, l2 = f.getlength(" ".join(words[:i])), f.getlength(" ".join(words[i:]))
-        sc = max(l1, l2) + 0.15 * abs(l1 - l2)
-        if sc < best:
-            best, bi = sc, i
-    return " ".join(words[:bi]) + r"\N" + " ".join(words[bi:])
-
-
-def write_ass(path):
-    with open(os.path.join(ROOT, "plan", "captions.json"), encoding="utf-8") as f:
-        caps = json.load(f)
-    def ts(x):
-        cs = int(round(x * 100))
-        return f"{cs // 360000}:{cs // 6000 % 60:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}"
-    head = f"""[Script Info]
-ScriptType: v4.00+
-PlayResX: 1920
-PlayResY: 1080
-WrapStyle: 2
-ScaledBorderAndShadow: yes
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,Noto Sans Telugu,52,{ass_colour(IVORY)},&H000000FF,&H00141210,&H8C000000,0,0,0,0,100,100,0,0,1,1.8,1.6,2,120,120,64,1
-Style: Gold,Noto Sans Telugu,54,{ass_colour((241, 217, 160))},&H000000FF,&H00141210,&H8C000000,-1,0,0,0,100,100,0,0,1,1.8,1.6,2,120,120,64,1
-
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
-    lines = []
-    for c in caps:
-        txt = wrap_caption(c["text"])
-        lines.append(f"Dialogue: 0,{ts(c['start'])},{ts(c['end'] + 0.08)},{c['style']},,0,0,0,,"
-                     f"{{\\fad(160,140)\\blur0.6}}{txt}")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(head + "\n".join(lines) + "\n")
 
 
 # ---------------------------------------------------------------- driver
@@ -649,8 +666,6 @@ def main():
     args = ap.parse_args()
 
     os.makedirs(os.path.join(ROOT, "output"), exist_ok=True)
-    ass = os.path.join(ROOT, "output", "captions.ass")
-    write_ass(ass)
 
     if args.stills:
         r = Renderer(args.scale, not args.no_grain)
@@ -660,25 +675,21 @@ def main():
             p = os.path.join(args.stills_dir, f"raw_{float(tv):06.2f}.png")
             r.frame(n).save(p)
             q = os.path.join(args.stills_dir, f"still_{float(tv):06.2f}.png")
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", p, "-vf",
-                            f"setpts=PTS+{n}/{FPS}/TB,ass={ass}:fontsdir={FONTS}", "-frames:v", "1",
-                            q], check=True)
-            os.remove(p)
+            os.replace(p, q)
             print(q)
         return
 
     r0 = Renderer(args.scale)
     W, H = r0.W, r0.H
     nframes = int(math.ceil(DURATION * FPS))
-    crf, preset = ("15", "slow") if args.final else ("20", "medium")
-    vf = f"ass={ass}:fontsdir={FONTS}"
+    crf, preset = ("17", "slow") if args.final else ("20", "medium")
     cmd = ["ffmpeg", "-v", "error", "-stats", "-y",
            "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
            "-i", AUDIO,
            "-map", "0:v", "-map", "1:a",
-           "-vf", vf,
            "-c:v", "libx264", "-preset", preset, "-crf", crf, "-tune", "film",
-           "-profile:v", "high", "-pix_fmt", "yuv420p", "-colorspace", "bt709",
+           "-maxrate", "10M", "-bufsize", "20M", "-g", "60", "-bf", "3",
+           "-profile:v", "high", "-level", "4.1", "-pix_fmt", "yuv420p", "-colorspace", "bt709",
            "-color_primaries", "bt709", "-color_trc", "bt709",
            "-c:a", "copy",
            "-movflags", "+faststart", args.out]
