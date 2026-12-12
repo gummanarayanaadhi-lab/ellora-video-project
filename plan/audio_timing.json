@@ -1,0 +1,17 @@
+{
+  "audio": "ఎల్లోరా audio final.m4a",
+  "duration": 64.83,
+  "speech_start": 0.20,
+  "note": "Boundaries snapped to measured pauses (25 ms RMS windows). Entries marked verify need a listening check.",
+  "paragraphs": [
+    {"id": "P1", "start": 0.00,  "end": 12.27, "phrases": [[0.20,1.49],[1.49,4.71],[4.71,6.80],[6.80,8.20],[8.20,9.78],[9.78,12.27]]},
+    {"id": "P2", "start": 12.27, "end": 15.08},
+    {"id": "P3", "start": 15.08, "end": 22.94, "phrases": [[15.08,19.01],[19.01,22.94]]},
+    {"id": "P4", "start": 22.94, "end": 31.29, "phrases": [[22.94,24.51],[24.51,26.42],[26.42,28.55],[28.55,31.29]]},
+    {"id": "P5", "start": 31.29, "end": 36.56, "phrases": [[31.29,35.40,"verify"],[35.40,36.56,"verify"]]},
+    {"id": "P6", "start": 36.56, "end": 41.01},
+    {"id": "P7", "start": 41.01, "end": 48.70, "phrases": [[41.01,43.40],[43.40,45.50],[45.50,48.70]]},
+    {"id": "P8", "start": 48.70, "end": 57.10, "phrases": [[48.70,53.81],[53.81,57.10]]},
+    {"id": "P9", "start": 57.10, "end": 64.83, "phrases": [[57.10,59.06],[59.06,63.61],[63.61,64.83]]}
+  ]
+}
