@@ -1,4 +1,4 @@
-# Ellora Caves: Production Plan (awaiting approval, not rendered)
+# Ellora Caves: Production Plan (approved; preview rendered, final pending)
 
 Master audio: `ఎల్లోరా audio final.m4a`, 64.83 s, used untouched (stream-copied AAC, no edits, no level change).
 Output: 1920x1080, 30 fps, H.264 High, yuv420p, total length exactly 64.83 s.
@@ -58,4 +58,13 @@ Some images (02, 05, 08, 19) are illustrated reconstructions of the carving proc
 
 ## Sync confidence
 The boundaries at 4.71, 6.80, 9.78, 12.27, 15.08, 19.01, 22.94, 24.51, 26.42, 28.55, 31.29, 36.56, 41.01, 43.40, 45.50, 48.70, 53.81, 57.10, 59.06, 61.18 and 63.61 are measured pauses in the narration.
-Three cuts are not on a pause and are estimated from word position: 35.40 (before "కైలాస"), 39.50 (before "పై నుంచి") and 47.00 (after "మహాభారత"). A preview pass will check these and adjust them if needed before the final render.
+The three estimated cuts were checked against the waveform (10 ms energy and consonant markers) and moved onto real word gaps:
+- 35.40 → **35.28**: gap 35.23–35.32 between "అద్భుతం…" and "కైలాస".
+- 39.50 → **39.62**: gap 39.56–39.68 before "పై నుంచి". Syllable timing from the "ఒకే" gap at 38.61 also lands here.
+- 47.00 → **46.95**: gap 46.93–46.97 after "మహాభారత". The double-consonant closure in "ఘట్టాలు" at 47.4 confirms it.
+
+Caption correction: the "s/ś" sounds of "క్రీస్తు శకం" occur at 18.22 and 18.44, before the 19.01 pause, so "క్రీ.శ." ends caption 7. `plan/captions.json` is generated from `script.txt` and checked to reproduce it character for character.
+
+Graphics refinement after the test stills: the information graphics sit on frosted panels (blurred, darkened backdrop with a gold hairline). All English type has a soft dark halo. Caption letter-spacing is 0, which libass needs to keep Telugu shaping intact.
+
+Render: `python3 render/build.py --scale 0.5 --out output/ellora_preview_540p.mp4` (preview) and `--scale 1.0 --final` (master). The narration is stream-copied, and its MD5 matches the original.
