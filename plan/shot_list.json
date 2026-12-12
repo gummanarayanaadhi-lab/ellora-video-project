@@ -1,0 +1,31 @@
+{
+  "duration": 64.83,
+  "fps": 30,
+  "resolution": [1920, 1080],
+  "crossfade": 0.5,
+  "shots": [
+    {"img": "Ellora_Caves_16.png", "para": "P1", "start": 0.00,  "end": 4.71,  "subject": "Green basalt hillside with cave facades at sunrise", "motion": "fade from black, slow pan right along the cliff (no zoom)", "gfx": "caption only"},
+    {"img": "Ellora_Caves_02.png", "para": "P1", "start": 4.71,  "end": 6.80,  "subject": "Artisans chiselling the rock face; scaffolding, architect with plan", "motion": "slow pan left onto the chiselling hand", "gfx": "caption only"},
+    {"img": "Ellora_Caves_01.png", "para": "P1", "start": 6.80,  "end": 9.78,  "subject": "Pillared Buddhist hall: seated Buddha, sculptures, monks reading", "motion": "slow dolly-in 4% toward the Buddha", "gfx": "caption only"},
+    {"img": "Ellora_Caves_20.png", "para": "P1", "start": 9.78,  "end": 12.27, "subject": "Long cliff wall with multi-storey cave facades", "motion": "lateral truck left to right along the facades", "gfx": "caption only"},
+    {"img": "Ellora_Caves_17.png", "para": "P2", "start": 12.27, "end": 15.08, "subject": "Wide aerial of the whole Ellora complex, Kailasa in foreground", "motion": "gentle crane-down tilt (vertical drift)", "gfx": "MAIN TITLE: ELLORA CAVES / Maharashtra, India"},
+    {"img": "Ellora_Caves_07.png", "para": "P3", "start": 15.08, "end": 19.01, "subject": "Top-down aerial of Kailasa inside the cliff pit", "motion": "slow clockwise drift (0.6 deg rotation + pan)", "gfx": "counter: ~1,500 YEARS"},
+    {"img": "Ellora_Caves_19.png", "para": "P3", "start": 19.01, "end": 22.94, "subject": "Five-panel progression: raw rock to finished temple", "motion": "pan left to right across the panels", "gfx": "timeline 6th to 12th CENTURY CE drawing left to right"},
+    {"img": "Ellora_Caves_23.png", "para": "P4", "start": 22.94, "end": 24.51, "subject": "Facade with Buddhist, Hindu (Shiva-Parvati) and Jain shrines side by side", "motion": "static with 2% drift", "gfx": "counter 0 to 34 CAVES"},
+    {"img": "Ellora_Caves_03.png", "para": "P4", "start": 24.51, "end": 26.42, "subject": "Buddhist chaitya hall, ribbed vault, seated Buddha", "motion": "slow dolly-in 3% along the aisle", "gfx": "12 BUDDHIST highlighted"},
+    {"img": "Ellora_Caves_15.png", "para": "P4", "start": 26.42, "end": 28.55, "subject": "Hindu cave: Shiva-linga sanctum, Ganesha, Nandi", "motion": "slow dolly-in 3% toward the linga", "gfx": "17 HINDU highlighted"},
+    {"img": "Ellora_Caves_12.png", "para": "P4", "start": 28.55, "end": 31.29, "subject": "Jain cave: seated Tirthankara, carved pillars, elephants", "motion": "slow dolly-in 3%", "gfx": "5 JAIN highlighted, proportion bar complete"},
+    {"img": "Ellora_Caves_18.png", "para": "P5", "start": 31.29, "end": 35.40, "subject": "Kailasa front facade with elephants, ground level", "motion": "slow pan right toward the entrance", "gfx": "caption only (build-up)"},
+    {"img": "Ellora_Caves_14.png", "para": "P5", "start": 35.40, "end": 36.56, "subject": "Grand aerial of Kailasa in its rock pit", "motion": "slow push-in 3%", "gfx": "REVEAL: KAILASA TEMPLE"},
+    {"img": "Ellora_Caves_22.png", "para": "P6", "start": 36.56, "end": 39.50, "subject": "Kailasa as one monolith in a deep pit, Nandi mandapa", "motion": "tilt down (top to bottom)", "gfx": "CAVE 16 / Carved from a single rock"},
+    {"img": "Ellora_Caves_08.png", "para": "P6", "start": 39.50, "end": 41.01, "subject": "Reconstruction: workers carving Kailasa from the top down", "motion": "tilt down from the workers on top to the base", "gfx": "animated downward arrow: TOP TO BOTTOM"},
+    {"img": "Ellora_Caves_10.png", "para": "P7", "start": 41.01, "end": 43.40, "subject": "Relief of Shiva and Parvati with Nandi and lion", "motion": "slow dolly-in 3% on the faces", "gfx": "label: Shiva & Parvati"},
+    {"img": "Ellora_Caves_04.png", "para": "P7", "start": 43.40, "end": 45.50, "subject": "Row of life-size elephant sculptures at Kailasa base", "motion": "lateral truck right along the elephants", "gfx": "label: Elephant sculptures"},
+    {"img": "Ellora_Caves_09.png", "para": "P7", "start": 45.50, "end": 47.00, "subject": "Ramayana relief: Rama's arrow, Hanuman, ten-headed Ravana", "motion": "pan left to right following the arrow", "gfx": "label: Ramayana"},
+    {"img": "Ellora_Caves_11.png", "para": "P7", "start": 47.00, "end": 48.70, "subject": "Mahabharata relief: Arjuna's chariot with Krishna, battle", "motion": "pan left to right with the horses", "gfx": "label: Mahabharata"},
+    {"img": "Ellora_Caves_21.png", "para": "P8", "start": 48.70, "end": 53.81, "subject": "Aerial of Kailasa with crowds of visitors", "motion": "slow crane-down tilt", "gfx": "UNESCO WORLD HERITAGE SITE / 1983"},
+    {"img": "Ellora_Caves_13.png", "para": "P8", "start": 53.81, "end": 57.10, "subject": "Kailasa framed by carved pillars, visitors in courtyard", "motion": "slow dolly-in 4% through the pillar frame", "gfx": "caption only"},
+    {"img": "Ellora_Caves_05.png", "para": "P9", "start": 57.10, "end": 61.18, "subject": "Master sculptors gazing at the finished temple at sunset", "motion": "slow pan left to right across the faces toward the temple", "gfx": "caption in bold closing style"},
+    {"img": "Ellora_Caves_06.png", "para": "P9", "start": 61.18, "end": 64.83, "subject": "Kailasa at sunset, wide view with the sun", "motion": "slow push-in 3%, fade to black 64.45 to 64.83", "gfx": "END TITLE: ELLORA CAVES at 63.61"}
+  ]
+}
